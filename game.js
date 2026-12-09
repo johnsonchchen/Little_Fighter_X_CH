@@ -1029,20 +1029,16 @@ function drawFighter(f) {
     backShin = 0.12;
   }
   if (guard) {
+    frontUpper = -2.98;
+    frontLower = 0.95;
+    backUpper = -2.78;
+    backLower = 1.08;
     if (f.guardStyle === "legs") {
       frontThigh = -1.38;
       frontShin = 0.78;
       backThigh = 0.14;
       backShin = 0.1;
-      frontUpper = -0.42;
-      frontLower = 0.32;
-      backUpper = 0.3;
-      backLower = 0.18;
     } else {
-      frontUpper = -2.18;
-      frontLower = 0.58;
-      backUpper = -1.92;
-      backLower = 0.48;
       frontThigh = 0.08;
       backThigh = -0.06;
     }
@@ -1079,7 +1075,7 @@ function drawFighter(f) {
   }
 
   drawLeg(-2, -12, backThigh, backShin, s.pantsDark, s.shoe);
-  drawArm(-3, -23, backUpper, backLower, s.skinShadow, s.shirtDark);
+  if (!guard) drawArm(-3, -23, backUpper, backLower, s.skinShadow, s.shirtDark);
 
   px(-4, -24, 8, 12, s.shirt);
   px(-4, -24, 8, 2, s.shirtDark);
@@ -1088,7 +1084,7 @@ function drawFighter(f) {
   px(-3.2, -13, 2.6, 2.4, s.pantsDark);
 
   drawLeg(2, -12, frontThigh, frontShin, s.pants, s.shoe);
-  drawArm(3, -23, frontUpper, frontLower, s.skin, s.shirt);
+  if (!guard) drawArm(3, -23, frontUpper, frontLower, s.skin, s.shirt);
   px(1.6, -24.2, 2.6, 3, s.shirt);
   px(0.6, -13, 2.6, 2.4, s.pants);
 
@@ -1111,6 +1107,11 @@ function drawFighter(f) {
     px(4, -30, 2, 4, s.eye);
   }
   px(0, -24, 4, 2, s.skinShadow);
+
+  if (guard) {
+    drawArm(-3, -24, backUpper, backLower, s.skinShadow, s.shirtDark);
+    drawArm(3, -24, frontUpper, frontLower, s.skin, s.shirt);
+  }
 
   if (f.flash > 0 || hurt) {
     ctx.fillStyle = "rgba(255,255,255,0.28)";

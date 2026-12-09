@@ -1,0 +1,21 @@
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #12151c;
+  color: #f4efe4;
+  font-family: "Microsoft JhengHei", "Segoe UI", sans-serif;
+}
+
+body {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+canvas {
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+  background: #8fd0f5;
+  box-shadow: 0 16px 50px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}

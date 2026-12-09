@@ -18,20 +18,34 @@ const CAST = {
     speed: 3.15,
     power: 1,
     maxHp: 100,
-    hair: "#4a3422",
-    shirt: "#ff8a34",
-    pants: "#2f5678",
-    shoe: "#2a2420",
+    slim: true,
+    skin: "#f0c49a",
+    skinShadow: "#d39b6a",
+    hair: "#c45e22",
+    hairDark: "#8a3d12",
+    shirt: "#e07a2f",
+    shirtDark: "#b85c18",
+    pants: "#5c3a22",
+    pantsDark: "#3e2716",
+    shoe: "#3a2818",
+    eye: "#3b2214",
   },
   chuan: {
     name: "小柏澄",
     speed: 3.55,
     power: 0.92,
     maxHp: 92,
-    hair: "#243046",
-    shirt: "#3c86f5",
-    pants: "#245246",
-    shoe: "#242830",
+    slim: false,
+    skin: "#c68642",
+    skinShadow: "#a66b32",
+    hair: "#4a3424",
+    hairDark: "#2c1d14",
+    shirt: "#2aa3a3",
+    shirtDark: "#1d7a7a",
+    pants: "#3948b8",
+    pantsDark: "#2a3488",
+    shoe: "#4a3c28",
+    eye: "#2b1a10",
   },
 };
 
@@ -867,105 +881,86 @@ function drawBall() {
 }
 
 function drawFighter(f) {
-  const style = f.style;
-  const bob = f.state === "walk" ? Math.sin(f.frame * 0.55) * 2 : Math.sin(f.frame * 0.08) * 1;
+  const s = f.style;
+  const u = 3;
+  const walk = f.state === "walk" ? Math.sin(f.frame * 0.45) : 0;
+  const punch = f.state === "jab" || f.state === "cross" ? clamp((f.frame - 2) / 4, 0, 1) : 0;
+  const kick = f.state === "kick" || f.state === "air" || f.state === "heavy" ? clamp(f.frame / 6, 0, 1) : 0;
+  const guard = f.state === "block";
+  const hurt = f.state === "hit" || f.state === "launch";
+  const jumping = f.state === "jump" || f.state === "air";
+  const bob = f.state === "walk" ? Math.sin(f.frame * 0.45) * 1.2 : 0;
+  const armW = s.slim ? 3 : 4;
+
   ctx.save();
   ctx.fillStyle = "rgba(0,0,0,0.28)";
   ctx.beginPath();
-  ctx.ellipse(f.x, f.z + 2, Math.max(10, 20 - f.y * 0.04), 7, 0, 0, Math.PI * 2);
+  ctx.ellipse(f.x, f.z + 2, Math.max(10, 18 - f.y * 0.04), 6, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.translate(f.x, f.z - f.y + bob);
   if (f.state === "down") ctx.rotate(f.facing * -1.15);
   ctx.scale(f.facing, 1);
+  ctx.imageSmoothingEnabled = false;
 
-  const leg = f.state === "walk" ? Math.sin(f.frame * 0.55) * 7 : 0;
-  const kick = f.state === "kick" || f.state === "air" || f.state === "heavy" ? clamp(f.frame / 6, 0, 1) : 0;
-  const punch = f.state === "jab" || f.state === "cross" ? clamp((f.frame - 2) / 4, 0, 1) : 0;
-  const guard = f.state === "block" ? 1 : 0;
-  const hurt = f.state === "hit" || f.state === "launch" ? 1 : 0;
+  const px = (x, y, w, h, color) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(x * u, y * u, w * u, h * u);
+  };
 
-  ctx.lineCap = "round";
-  ctx.strokeStyle = style.pants;
-  ctx.lineWidth = 7;
-  ctx.beginPath();
-  ctx.moveTo(-5, -30);
-  ctx.lineTo(-8, -6 + leg);
-  ctx.moveTo(5, -30);
-  ctx.lineTo(8 + kick * 24, -8 - leg - kick * 8);
-  ctx.stroke();
-  ctx.fillStyle = style.shoe;
-  ctx.fillRect(-14, -8 + leg, 12, 6);
-  ctx.fillRect(2 + kick * 22, -10 - leg - kick * 8, 12, 6);
+  const backLegX = -4 + walk * 1.4;
+  const frontLegX = kick * 7 - walk * 1.4;
+  const backLegY = jumping ? -1 : walk * 0.8;
+  const frontLegY = jumping ? -1 : -walk * 0.8 - kick * 2;
+  px(backLegX, -12 + backLegY, 4, 10, s.pantsDark);
+  px(backLegX, -2 + backLegY, 4, 2, s.shoe);
+  px(frontLegX, -12 + frontLegY, 4, 10, s.pants);
+  px(frontLegX, -2 + frontLegY, 4, 2, s.shoe);
 
-  ctx.fillStyle = style.shirt;
-  roundRect(ctx, -14, -52, 28, 26, 6);
-  ctx.fill();
-  if (hurt) {
-    ctx.fillStyle = "rgba(255,255,255,0.35)";
-    roundRect(ctx, -14, -52, 28, 26, 6);
-    ctx.fill();
-  }
+  const backArmX = -4 - armW;
+  const backArmY = -24 + (guard ? 3 : 0) + walk * 2.2;
+  px(backArmX, backArmY, armW, 12, s.skinShadow);
+  px(backArmX, backArmY, armW, 3, s.shirtDark);
 
-  ctx.strokeStyle = "#f2c7a4";
-  ctx.lineWidth = 6;
-  ctx.beginPath();
+  px(-4, -24, 8, 12, s.shirt);
+  px(-4, -24, 8, 2, s.shirtDark);
+  px(-4, -22, 1, 10, s.shirtDark);
+
+  let armX = 4 + punch * 8;
+  let armY = -24 - walk * 2.2;
   if (guard) {
-    ctx.moveTo(-4, -46);
-    ctx.lineTo(-16, -36);
-    ctx.moveTo(6, -46);
-    ctx.lineTo(16, -34);
-  } else if (f.state === "cross") {
-    ctx.moveTo(-6, -44);
-    ctx.lineTo(-16, -30);
-    ctx.moveTo(4, -46);
-    ctx.lineTo(18 + punch * 16, -40);
-  } else {
-    ctx.moveTo(-8, -44);
-    ctx.lineTo(-16 - punch * 4, -30);
-    ctx.moveTo(6, -46);
-    ctx.lineTo(16 + punch * 18, -42 + punch * 4);
+    armX = 1;
+    armY = -28;
   }
-  ctx.stroke();
+  if (f.state === "cross") {
+    armX = 4 + punch * 10;
+    armY = -26;
+  }
+  px(armX, armY, armW, 12, s.skin);
+  px(armX, armY, armW, 3, s.shirt);
 
-  ctx.fillStyle = "#f2c7a4";
-  ctx.beginPath();
-  ctx.arc(0, -64, 14, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = style.hair;
-  ctx.beginPath();
-  ctx.arc(0, -68, 13, Math.PI, 0);
-  ctx.fill();
-  ctx.fillRect(-12, -70, 24, 8);
+  px(-5, -32, 10, 8, s.skinShadow);
+  px(-4, -32, 8, 8, s.skin);
+  px(-4, -32, 8, 3, s.hair);
+  px(-4, -29, 1, 4, s.hair);
+  px(3, -31, 1, 3, s.hairDark);
+  px(-3, -30, 3, 2, s.hair);
+  px(1, -30, 2, 1, s.hairDark);
+  px(-5, -29, 1, 3, s.skinShadow);
 
-  ctx.fillStyle = hurt ? "#7a3030" : "#2b241f";
   if (hurt) {
-    ctx.strokeStyle = "#7a3030";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(-6, -66);
-    ctx.lineTo(-2, -62);
-    ctx.moveTo(-2, -66);
-    ctx.lineTo(-6, -62);
-    ctx.moveTo(3, -66);
-    ctx.lineTo(7, -62);
-    ctx.moveTo(7, -66);
-    ctx.lineTo(3, -62);
-    ctx.stroke();
+    px(-2, -27, 2, 2, "#7a3030");
+    px(1, -27, 2, 2, "#7a3030");
   } else {
-    ctx.fillRect(-6, -66, 3, 3);
-    ctx.fillRect(3, -66, 3, 3);
+    px(-2, -27, 2, 2, "#fff8ee");
+    px(1, -27, 2, 2, "#fff8ee");
+    px(-1, -27, 1, 2, s.eye);
+    px(2, -27, 1, 2, s.eye);
   }
-  ctx.fillStyle = "rgba(232,120,120,0.7)";
-  ctx.beginPath();
-  ctx.arc(-8, -60, 2.2, 0, Math.PI * 2);
-  ctx.arc(8, -60, 2.2, 0, Math.PI * 2);
-  ctx.fill();
+  px(0, -24, 2, 1, s.skinShadow);
 
-  if (f.flash > 0) {
-    ctx.fillStyle = "rgba(255,255,255,0.45)";
-    ctx.beginPath();
-    ctx.arc(0, -40, 28, 0, Math.PI * 2);
-    ctx.fill();
+  if (f.flash > 0 || hurt) {
+    ctx.fillStyle = "rgba(255,255,255,0.28)";
+    ctx.fillRect(-6 * u, -33 * u, 13 * u, 35 * u);
   }
   ctx.restore();
 }
@@ -1073,13 +1068,13 @@ function drawHelpPanel(x, y, w, h) {
   ctx.lineTo(x + w - 24, y + 46);
   ctx.stroke();
 
-  drawControlColumn(x + 36, y + 66, "阿勛（橘衣）", [
+  drawControlColumn(x + 36, y + 66, "阿勛（麥塊橘衣）", [
     ["移動", "W A S D"],
     ["攻擊", "B"],
     ["跳躍", "V"],
     ["防禦", "C"],
   ]);
-  drawControlColumn(x + w / 2 + 16, y + 66, "小柏澄（藍衣）", [
+  drawControlColumn(x + w / 2 + 16, y + 66, "小柏澄（麥塊青衣）", [
     ["移動", "方向鍵"],
     ["攻擊", "U"],
     ["跳躍", "I"],

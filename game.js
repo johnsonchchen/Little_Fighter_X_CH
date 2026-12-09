@@ -182,13 +182,19 @@ function easeInOutCubic(t) {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
-function attackSwing(f) {
+function attackEnvelope(f) {
   const spec = ATTACKS[f.state];
-  if (!spec) return 0;
+  if (!spec) return { wind: 0, strike: 0 };
   const total = spec.startup + spec.active + spec.recovery;
-  const peak = spec.startup + spec.active * 0.4;
-  if (f.frame <= peak) return easeOutCubic(f.frame / Math.max(1, peak));
-  return 1 - easeInOutCubic((f.frame - peak) / Math.max(1, total - peak));
+  const t = clamp(f.frame / total, 0, 1);
+  const windEnd = 0.2;
+  const strikeEnd = 0.46;
+  if (t < windEnd) return { wind: easeInOutCubic(t / windEnd), strike: 0 };
+  if (t < strikeEnd) {
+    const p = easeOutCubic((t - windEnd) / (strikeEnd - windEnd));
+    return { wind: 1 - p, strike: p };
+  }
+  return { wind: 0, strike: 1 - easeInOutCubic((t - strikeEnd) / (1 - strikeEnd)) };
 }
 
 function makeFighter(style, x, facing, ai) {
@@ -220,11 +226,19 @@ function makeFighter(style, x, facing, ai) {
     combo: 0,
     comboTimer: 0,
     flash: 0,
+    guardStyle: "hands",
   };
 }
 
 function emptyInput() {
   return { left: false, right: false, up: false, down: false, atk: false, jump: false, blk: false };
+}
+
+function faceOpponent(f, opponent) {
+  if (!opponent) return;
+  if (f.state === "down" || f.state === "hit" || f.state === "launch") return;
+  if (Math.abs(opponent.x - f.x) < 6) return;
+  f.facing = opponent.x >= f.x ? 1 : -1;
 }
 
 function setState(f, name) {
@@ -314,6 +328,7 @@ function think(cpu, target) {
   const incoming = isAttack(target.state) && Math.abs(dx) < 96 && Math.abs(dz) < 34 && (cpu.x - target.x) * target.facing > 0;
   if (incoming && cpu.y < 4 && Math.random() < d.blockChance) {
     desire.blk = true;
+    if (target.state === "kick" || target.state === "heavy") desire.down = true;
     cpu.desire = desire;
     cpu.think = d.blockThink;
     return;
@@ -379,6 +394,8 @@ function updateFighter(f, opponent, input) {
     return;
   }
 
+  faceOpponent(f, opponent);
+
   if (isAttack(f.state)) tickAttack(f, opponent);
   else if (f.state === "hit") {
     if (f.frame > 14 && f.y <= 0) setState(f, "idle");
@@ -411,10 +428,10 @@ function updateFighter(f, opponent, input) {
 
 function act(f, opponent, input) {
   if (input.blk && f.y <= 0 && !f.holding) {
-    setState(f, "block");
+    if (f.state !== "block") setState(f, "block");
+    f.guardStyle = input.down ? "legs" : "hands";
     f.vx = 0;
     f.vz = 0;
-    if (!input.left && !input.right) f.facing = opponent.x >= f.x ? 1 : -1;
     return;
   }
 
@@ -428,8 +445,6 @@ function act(f, opponent, input) {
   if (input.down) mz += 1;
   f.vx = mx * f.style.speed;
   f.vz = mz * f.style.speed * 0.68;
-  if (mx) f.facing = mx > 0 ? 1 : -1;
-  else f.facing = opponent.x >= f.x ? 1 : -1;
 
   if (mx || mz) {
     if (f.state !== "walk") setState(f, "walk");
@@ -440,6 +455,8 @@ function act(f, opponent, input) {
   if (f.jumpPressed && f.y <= 0) {
     f.vy = 9.1;
     f.y = 0.1;
+    f.vx = mx * f.style.speed * 1.08;
+    f.vz = mz * f.style.speed * 0.74;
     setState(f, "jump");
     beep(420, 0.08, "square", 0.04);
     return;
@@ -458,12 +475,14 @@ function act(f, opponent, input) {
 
 function steerAir(f, input) {
   let mx = 0;
+  let mz = 0;
   if (input.left) mx -= 1;
   if (input.right) mx += 1;
-  if (mx) {
-    f.vx = mx * f.style.speed * 0.85;
-    f.facing = mx > 0 ? 1 : -1;
-  }
+  if (input.up) mz -= 1;
+  if (input.down) mz += 1;
+  const air = f.style.speed * 0.98;
+  if (mx) f.vx = mx * air;
+  if (mz) f.vz = mz * air * 0.7;
 }
 
 function tickAttack(f, opponent) {
@@ -491,8 +510,15 @@ function tryHit(attacker, defender, spec) {
   const heightOk = Math.abs(attacker.y - defender.y) < 58;
   if (!inFront || Math.abs(dx) > spec.reach || Math.abs(defender.z - attacker.z) > 30 || !heightOk) return;
   attacker.attackHit = true;
-  const overhead = attacker.state === "air" && attacker.y > 22;
-  const blocking = defender.state === "block" && defender.y < 6 && (attacker.x - defender.x) * defender.facing > 0 && !overhead;
+  const height = attacker.state === "air" || (attacker.y > 22)
+    ? "overhead"
+    : attacker.state === "kick" || attacker.state === "heavy"
+      ? "low"
+      : "high";
+  const facingOk = (attacker.x - defender.x) * defender.facing > 0;
+  const guardOk = (defender.guardStyle === "hands" && height === "high")
+    || (defender.guardStyle === "legs" && height === "low");
+  const blocking = defender.state === "block" && defender.y < 6 && facingOk && guardOk;
   connect(attacker, defender, spec, blocking);
 }
 
@@ -507,7 +533,14 @@ function connect(attacker, defender, spec, blocking) {
     defender.x += dir * 3;
     spawnBurst(defender.x, defender.z - 46 - defender.y, "#d7e4f2", 6);
     beep(140, 0.05, "triangle", 0.05);
-    floaters.push({ x: defender.x, y: defender.z - 78 - defender.y, text: "防", life: 28, vy: -0.6, color: "#d5e6f5" });
+    floaters.push({
+      x: defender.x,
+      y: defender.z - 78 - defender.y,
+      text: defender.guardStyle === "legs" ? "舉腳" : "舉手",
+      life: 28,
+      vy: -0.6,
+      color: "#d5e6f5",
+    });
   } else {
     const dmg = Math.round(spec.dmg * spec.powerScale(attacker));
     defender.hp = Math.max(0, defender.hp - dmg);
@@ -569,7 +602,10 @@ function coast(f) {
   }
   f.x += f.vx;
   f.z += f.vz;
-  if (!controllable(f) || f.state === "block") {
+  if (f.state === "jump" || f.state === "air") {
+    f.vx *= 0.992;
+    f.vz *= 0.992;
+  } else if (!controllable(f) || f.state === "block") {
     f.vx *= 0.86;
     f.vz *= 0.8;
   }
@@ -907,7 +943,7 @@ function drawFighter(f) {
   const s = f.style;
   const u = 3;
   const walk = f.state === "walk" ? Math.sin(f.frame * 0.38) : 0;
-  const swing = attackSwing(f);
+  const motion = attackEnvelope(f);
   const punching = f.state === "jab" || f.state === "cross";
   const kicking = f.state === "kick" || f.state === "air" || f.state === "heavy";
   const guard = f.state === "block";
@@ -915,9 +951,13 @@ function drawFighter(f) {
   const jumping = f.state === "jump" || f.state === "air";
   const bob = f.state === "walk" ? Math.sin(f.frame * 0.38) * 1.1 : jumping ? -1.2 : 0;
   const armW = s.slim ? 3 : 4;
-  const punchPower = f.state === "cross" ? 1 : 0.82;
-  const kickPower = f.state === "heavy" ? 1 : f.state === "air" ? 0.88 : 0.78;
-  const lean = punching ? swing * -0.12 * punchPower : kicking ? swing * 0.1 * kickPower : 0;
+  const punchPower = f.state === "cross" ? 1 : 0.84;
+  const kickPower = f.state === "heavy" ? 1 : f.state === "air" ? 0.9 : 0.82;
+  const lean = punching
+    ? motion.strike * -0.08 * punchPower + motion.wind * 0.05
+    : kicking
+      ? motion.strike * 0.07 * kickPower
+      : 0;
 
   ctx.save();
   ctx.fillStyle = "rgba(0,0,0,0.28)";
@@ -935,85 +975,146 @@ function drawFighter(f) {
     ctx.fillRect(x * u, y * u, w * u, h * u);
   };
 
-  const limb = (px0, py0, w, len, angle, color, cuff, cuffLen) => {
+  const drawArm = (sx, sy, upperAng, lowerAng, skin, sleeve) => {
+    const upper = 6.2;
+    const lower = 6.2;
     ctx.save();
-    ctx.translate(px0 * u, py0 * u);
-    ctx.rotate(angle);
-    ctx.fillStyle = color;
-    ctx.fillRect((-w * u) / 2, 0, w * u, len * u);
-    if (cuff) {
-      ctx.fillStyle = cuff;
-      ctx.fillRect((-w * u) / 2, 0, w * u, cuffLen * u);
-    }
+    ctx.translate(sx * u, sy * u);
+    ctx.rotate(upperAng);
+    ctx.fillStyle = sleeve;
+    ctx.fillRect((-armW * u) / 2, -1.4 * u, armW * u, 4.2 * u);
+    ctx.fillStyle = skin;
+    ctx.fillRect((-armW * u) / 2, 2.4 * u, armW * u, (upper - 2.4) * u);
+    ctx.translate(0, upper * u);
+    ctx.rotate(lowerAng);
+    ctx.fillStyle = skin;
+    ctx.fillRect((-armW * u) / 2, -1.3 * u, armW * u, (lower + 1.3) * u);
     ctx.restore();
   };
 
-  let frontArm = -walk * 0.42;
-  let backArm = walk * 0.42;
-  let frontLeg = walk * 0.48;
-  let backLeg = -walk * 0.48;
-  if (jumping) {
-    frontArm = -0.35;
-    backArm = 0.28;
-    frontLeg = -0.22;
-    backLeg = 0.18;
+  const drawLeg = (hx, hy, thighAng, shinAng, pants, shoe) => {
+    const thigh = 6.2;
+    const shin = 6.2;
+    ctx.save();
+    ctx.translate(hx * u, hy * u);
+    ctx.rotate(thighAng);
+    ctx.fillStyle = pants;
+    ctx.fillRect(-2 * u, -1.4 * u, 4 * u, (thigh + 1.4) * u);
+    ctx.translate(0, thigh * u);
+    ctx.rotate(shinAng);
+    ctx.fillStyle = pants;
+    ctx.fillRect(-2 * u, -1.3 * u, 4 * u, (shin - 0.7) * u);
+    ctx.fillStyle = shoe;
+    ctx.fillRect(-2 * u, (shin - 2) * u, 4 * u, 2 * u);
+    ctx.restore();
+  };
+
+  let frontUpper = -walk * 0.38;
+  let frontLower = Math.max(0, walk) * 0.18;
+  let backUpper = walk * 0.38;
+  let backLower = Math.max(0, -walk) * 0.18;
+  let frontThigh = walk * 0.42;
+  let frontShin = Math.max(0, -walk) * 0.28;
+  let backThigh = -walk * 0.42;
+  let backShin = Math.max(0, walk) * 0.28;
+
+  if (jumping && !kicking) {
+    frontUpper = -0.32;
+    backUpper = 0.26;
+    frontLower = 0.18;
+    backLower = 0.12;
+    frontThigh = -0.18;
+    backThigh = 0.16;
+    frontShin = 0.22;
+    backShin = 0.12;
   }
   if (guard) {
-    frontArm = -1.05;
-    backArm = -0.72;
+    if (f.guardStyle === "legs") {
+      frontThigh = -1.38;
+      frontShin = 0.78;
+      backThigh = 0.14;
+      backShin = 0.1;
+      frontUpper = -0.42;
+      frontLower = 0.32;
+      backUpper = 0.3;
+      backLower = 0.18;
+    } else {
+      frontUpper = -2.18;
+      frontLower = 0.58;
+      backUpper = -1.92;
+      backLower = 0.48;
+      frontThigh = 0.08;
+      backThigh = -0.06;
+    }
   }
   if (hurt) {
-    frontArm = 0.45;
-    backArm = 0.35;
-    frontLeg = 0.2;
-    backLeg = -0.12;
+    frontUpper = 0.4;
+    backUpper = 0.32;
+    frontLower = 0.35;
+    backLower = 0.28;
+    frontThigh = 0.18;
+    backThigh = -0.1;
+    frontShin = 0.2;
+    backShin = 0.12;
   }
   if (punching) {
-    const wind = Math.sin(Math.min(1, swing * 1.15) * Math.PI) * 0.18;
-    frontArm = lerp(frontArm, -1.42 * punchPower, swing) + (1 - swing) * wind;
-    backArm = lerp(backArm, 0.38, swing * 0.7);
-    frontLeg = lerp(frontLeg, -0.12, swing);
-    backLeg = lerp(backLeg, 0.18, swing);
+    frontUpper = lerp(frontUpper, 0.55 * punchPower, motion.wind);
+    frontUpper = lerp(frontUpper, -1.18 * punchPower, motion.strike);
+    frontLower = lerp(frontLower, 0.7, motion.wind);
+    frontLower = lerp(frontLower, -0.08, motion.strike);
+    backUpper = lerp(backUpper, 0.35, motion.wind + motion.strike * 0.45);
+    backLower = lerp(backLower, 0.22, motion.strike);
+    frontThigh = lerp(frontThigh, -0.1, motion.strike);
+    backThigh = lerp(backThigh, 0.16, motion.strike);
   } else if (kicking) {
-    frontLeg = lerp(frontLeg, -1.25 * kickPower, swing);
-    backLeg = lerp(backLeg, 0.28, swing);
-    frontArm = lerp(frontArm, 0.32, swing);
-    backArm = lerp(backArm, -0.55, swing);
+    frontThigh = lerp(frontThigh, 0.42 * kickPower, motion.wind);
+    frontThigh = lerp(frontThigh, -1.12 * kickPower, motion.strike);
+    frontShin = lerp(frontShin, 0.95, motion.wind);
+    frontShin = lerp(frontShin, -0.06, motion.strike);
+    backThigh = lerp(backThigh, 0.22, motion.strike);
+    backShin = lerp(backShin, 0.18, motion.strike);
+    frontUpper = lerp(frontUpper, 0.28, motion.strike);
+    backUpper = lerp(backUpper, -0.48, motion.strike);
+    backLower = lerp(backLower, 0.2, motion.strike);
   }
 
-  limb(-2, -12, 4, 12, backLeg, s.pantsDark, s.shoe, 2);
-  limb(2, -12, 4, 12, frontLeg, s.pants, s.shoe, 2);
-  limb(-4 - armW / 2, -24, armW, 12, backArm, s.skinShadow, s.shirtDark, 3);
+  drawLeg(-2, -12, backThigh, backShin, s.pantsDark, s.shoe);
+  drawArm(-3, -23, backUpper, backLower, s.skinShadow, s.shirtDark);
 
   px(-4, -24, 8, 12, s.shirt);
   px(-4, -24, 8, 2, s.shirtDark);
   px(-4, -22, 1, 10, s.shirtDark);
+  px(-4.2, -24.2, 2.6, 3, s.shirtDark);
+  px(-3.2, -13, 2.6, 2.4, s.pantsDark);
 
-  limb(4 + armW / 2, -24, armW, 12, frontArm, s.skin, s.shirt, 3);
+  drawLeg(2, -12, frontThigh, frontShin, s.pants, s.shoe);
+  drawArm(3, -23, frontUpper, frontLower, s.skin, s.shirt);
+  px(1.6, -24.2, 2.6, 3, s.shirt);
+  px(0.6, -13, 2.6, 2.4, s.pants);
 
-  px(-5, -32, 10, 8, s.skinShadow);
-  px(-4, -32, 8, 8, s.skin);
-  px(-4, -32, 8, 3, s.hair);
-  px(-4, -29, 1, 4, s.hair);
-  px(3, -31, 1, 3, s.hairDark);
-  px(-3, -30, 3, 2, s.hair);
-  px(1, -30, 2, 1, s.hairDark);
-  px(-5, -29, 1, 3, s.skinShadow);
+  px(-10, -40, 20, 16, s.skinShadow);
+  px(-8, -40, 16, 16, s.skin);
+  px(-8, -40, 16, 6, s.hair);
+  px(-8, -34, 2, 8, s.hair);
+  px(6, -38, 2, 6, s.hairDark);
+  px(-6, -36, 6, 4, s.hair);
+  px(2, -36, 4, 2, s.hairDark);
+  px(-10, -34, 2, 6, s.skinShadow);
 
   if (hurt) {
-    px(-2, -27, 2, 2, "#7a3030");
-    px(1, -27, 2, 2, "#7a3030");
+    px(-4, -30, 4, 4, "#7a3030");
+    px(2, -30, 4, 4, "#7a3030");
   } else {
-    px(-2, -27, 2, 2, "#fff8ee");
-    px(1, -27, 2, 2, "#fff8ee");
-    px(-1, -27, 1, 2, s.eye);
-    px(2, -27, 1, 2, s.eye);
+    px(-4, -30, 4, 4, "#fff8ee");
+    px(2, -30, 4, 4, "#fff8ee");
+    px(-2, -30, 2, 4, s.eye);
+    px(4, -30, 2, 4, s.eye);
   }
-  px(0, -24, 2, 1, s.skinShadow);
+  px(0, -24, 4, 2, s.skinShadow);
 
   if (f.flash > 0 || hurt) {
     ctx.fillStyle = "rgba(255,255,255,0.28)";
-    ctx.fillRect(-6 * u, -33 * u, 13 * u, 35 * u);
+    ctx.fillRect(-11 * u, -41 * u, 22 * u, 44 * u);
   }
   ctx.restore();
 }
@@ -1144,8 +1245,8 @@ function drawHelpPanel(x, y, w, h) {
   ctx.textAlign = "left";
   ctx.font = "15px Microsoft JhengHei, sans-serif";
   ctx.fillText("連按攻擊：直拳 → 重拳 → 踢飛　　下 + 攻擊：重踢　　跳踢可破防", x + 36, y + 216);
-  ctx.fillText("球落地後走近撿起，再按攻擊丟出　　先得到兩分的人獲勝", x + 36, y + 240);
-  ctx.fillText("空白鍵：暫停 / 繼續　　Esc：回標題", x + 36, y + 264);
+  ctx.fillText("防禦舉手擋拳，下 + 防禦舉腳擋踢。身體會自動面向對手。", x + 36, y + 240);
+  ctx.fillText("球落地可撿起再丟　　先得到兩分獲勝　　空白鍵暫停　　Esc 回標題", x + 36, y + 264);
 }
 
 function drawControlColumn(x, y, title, rows) {

@@ -1475,10 +1475,13 @@ function clearTouchKeys() {
   if (knob) knob.style.transform = "translate(0px, 0px)";
 }
 
+let touchUiShown = false;
+
 function syncTouchUi() {
   const show = isTouchPlay() && (phase === "fight" || phase === "ko");
   document.body.classList.toggle("touch-play", show);
-  if (!show) clearTouchKeys();
+  if (touchUiShown && !show) clearTouchKeys();
+  touchUiShown = show;
 }
 
 function bindStick() {

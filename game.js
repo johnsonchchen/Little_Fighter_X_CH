@@ -1427,7 +1427,8 @@ function isTouchPlay() {
   if (usedTouch) return true;
   if ("ontouchstart" in window) return true;
   if ((navigator.maxTouchPoints || 0) > 0) return true;
-  return window.matchMedia("(pointer: coarse)").matches;
+  if (window.matchMedia("(pointer: coarse)").matches) return true;
+  return Math.min(window.innerWidth, window.innerHeight) <= 820;
 }
 
 function setDirKeys(left, right, up, down) {
@@ -1449,10 +1450,7 @@ function clearTouchKeys() {
 }
 
 function syncTouchUi() {
-  const ui = document.getElementById("touch-ui");
-  if (!ui) return;
   const show = isTouchPlay() && (phase === "fight" || phase === "ko");
-  ui.hidden = !show;
   document.body.classList.toggle("touch-play", show);
   if (!show) clearTouchKeys();
 }
@@ -1486,47 +1484,71 @@ function bindStick() {
     setDirKeys(false, false, false, false);
   };
 
-  stick.addEventListener("pointerdown", (event) => {
+  const start = (event) => {
     event.preventDefault();
-    pid = event.pointerId;
-    stick.setPointerCapture(event.pointerId);
-    apply(event.clientX, event.clientY);
-  });
-  stick.addEventListener("pointermove", (event) => {
-    if (pid !== event.pointerId) return;
+    pid = event.pointerId != null ? event.pointerId : 1;
+    if (event.pointerId != null && stick.setPointerCapture) {
+      try { stick.setPointerCapture(event.pointerId); } catch (err) { /* ignore */ }
+    }
+    const t = event.touches ? event.touches[0] : event;
+    apply(t.clientX, t.clientY);
+  };
+  const move = (event) => {
+    const t = event.touches ? event.touches[0] : event;
+    if (!t || (event.pointerId != null && pid !== event.pointerId && event.touches == null)) return;
     event.preventDefault();
-    apply(event.clientX, event.clientY);
-  });
+    apply(t.clientX, t.clientY);
+  };
+  stick.addEventListener("pointerdown", start);
+  stick.addEventListener("pointermove", move);
   stick.addEventListener("pointerup", end);
   stick.addEventListener("pointercancel", end);
-  stick.addEventListener("lostpointercapture", end);
+  stick.addEventListener("touchstart", start, { passive: false });
+  stick.addEventListener("touchmove", move, { passive: false });
+  stick.addEventListener("touchend", end);
+  stick.addEventListener("touchcancel", end);
+}
+
+function bindHold(el, onDown, onUp) {
+  let holding = false;
+  const down = (event) => {
+    event.preventDefault();
+    if (holding) return;
+    holding = true;
+    if (event.pointerId != null && el.setPointerCapture) {
+      try { el.setPointerCapture(event.pointerId); } catch (err) { /* ignore */ }
+    }
+    onDown(event);
+  };
+  const up = (event) => {
+    if (!holding) return;
+    holding = false;
+    onUp(event);
+  };
+  el.addEventListener("pointerdown", down);
+  el.addEventListener("pointerup", up);
+  el.addEventListener("pointercancel", up);
+  el.addEventListener("touchstart", down, { passive: false });
+  el.addEventListener("touchend", up);
+  el.addEventListener("touchcancel", up);
 }
 
 function bindTouchControls() {
-  const ui = document.getElementById("touch-ui");
-  if (!ui) return;
   bindStick();
-  ui.querySelectorAll("[data-code]").forEach((btn) => {
-    const down = (event) => {
-      event.preventDefault();
-      btn.setPointerCapture(event.pointerId);
+  document.querySelectorAll("[data-code]").forEach((btn) => {
+    bindHold(btn, () => {
       keys.add(btn.dataset.code);
       btn.classList.add("held");
-    };
-    const up = () => {
+    }, () => {
       keys.delete(btn.dataset.code);
       btn.classList.remove("held");
-    };
-    btn.addEventListener("pointerdown", down);
-    btn.addEventListener("pointerup", up);
-    btn.addEventListener("pointercancel", up);
+    });
   });
   const pauseBtn = document.getElementById("touch-pause");
   if (pauseBtn) {
-    pauseBtn.addEventListener("pointerdown", (event) => {
-      event.preventDefault();
+    bindHold(pauseBtn, () => {
       if (phase === "fight" || phase === "ko") paused = !paused;
-    });
+    }, () => {});
     pauseBtn.addEventListener("click", (event) => event.preventDefault());
   }
 }

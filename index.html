@@ -7,28 +7,26 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="操場亂鬥">
   <title>操場亂鬥</title>
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
   <div id="app">
+    <aside id="touch-left">
+      <div id="stick" class="stick">
+        <div id="stick-knob" class="stick-knob"></div>
+      </div>
+      <div class="touch-hint">滑動移動</div>
+    </aside>
     <canvas id="game" width="960" height="540"></canvas>
-    <div id="touch-ui" hidden>
-      <div id="touch-left" class="touch-col">
-        <div id="stick" class="stick" aria-label="移動">
-          <div id="stick-knob" class="stick-knob"></div>
-        </div>
-        <div class="touch-hint">滑動移動</div>
+    <aside id="touch-right">
+      <button type="button" id="touch-pause" class="touch-sys">暫停</button>
+      <div class="touch-actions">
+        <button type="button" class="touch-btn act-blk" data-code="KeyC">防</button>
+        <button type="button" class="touch-btn act-jump" data-code="KeyV">跳</button>
+        <button type="button" class="touch-btn act-atk" data-code="KeyB">攻</button>
       </div>
-      <div id="touch-right" class="touch-col">
-        <button type="button" id="touch-pause" class="touch-sys">暫停</button>
-        <div class="touch-actions">
-          <button type="button" class="touch-btn act-blk" data-code="KeyC">防</button>
-          <button type="button" class="touch-btn act-jump" data-code="KeyV">跳</button>
-          <button type="button" class="touch-btn act-atk" data-code="KeyB">攻</button>
-        </div>
-      </div>
-    </div>
+    </aside>
   </div>
-  <script src="game.js?v=5"></script>
+  <script src="game.js?v=7"></script>
 </body>
 </html>

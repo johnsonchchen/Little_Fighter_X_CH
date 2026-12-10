@@ -306,6 +306,17 @@ function beginRound() {
 }
 
 function readPad(map) {
+  if (map === P1_KEYS && isTouchPlay()) {
+    return {
+      left: touchPad.left,
+      right: touchPad.right,
+      up: touchPad.up,
+      down: touchPad.down,
+      atk: touchPad.atk,
+      jump: touchPad.jump,
+      blk: touchPad.blk,
+    };
+  }
   return {
     left: keys.has(map.left),
     right: keys.has(map.right),
@@ -1366,6 +1377,7 @@ function pressButton(id) {
 }
 
 window.addEventListener("keydown", (event) => {
+  noteKeyboard(event);
   keys.add(event.code);
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(event.code)) {
     event.preventDefault();
@@ -1418,15 +1430,27 @@ canvas.addEventListener("pointerdown", (event) => {
   }
 });
 
-let usedTouch = false;
+const touchPad = {
+  left: false,
+  right: false,
+  up: false,
+  down: false,
+  atk: false,
+  jump: false,
+  blk: false,
+};
 
-window.addEventListener("touchstart", () => {
-  usedTouch = true;
-}, { passive: true });
+const TOUCH_ACTIONS = {
+  KeyA: "left",
+  KeyD: "right",
+  KeyW: "up",
+  KeyS: "down",
+  KeyB: "atk",
+  KeyV: "jump",
+  KeyC: "blk",
+};
 
-window.addEventListener("pointerdown", (event) => {
-  if (event.pointerType === "touch") usedTouch = true;
-}, { passive: true });
+let keyboardSeen = false;
 
 function mediaMatches(query) {
   try {
@@ -1438,7 +1462,7 @@ function mediaMatches(query) {
 
 function isPhone() {
   const ua = navigator.userAgent || "";
-  if (/Android|iPhone|iPod|webOS|BlackBerry|IEMobile|Opera Mini|Mobile|SamsungBrowser/i.test(ua)) {
+  if (/Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini|Mobile|SamsungBrowser/i.test(ua)) {
     return true;
   }
   try {
@@ -1450,26 +1474,41 @@ function isPhone() {
   return false;
 }
 
+function isTypingKey(event) {
+  const code = event.code || "";
+  if (!code || code === "Unidentified") return false;
+  if (code.startsWith("Volume") || code.startsWith("Media") || code === "Power") return false;
+  return /^(Key|Digit|Arrow|Numpad|Space|Enter|Shift|Control|Alt)/.test(code);
+}
+
+function noteKeyboard(event) {
+  if (!isTypingKey(event)) return;
+  keyboardSeen = true;
+}
+
+function hasKeyboard() {
+  return keyboardSeen || !isPhone();
+}
+
 function isTouchPlay() {
-  if (usedTouch) return true;
-  if (isPhone()) return true;
-  if (mediaMatches("(pointer: coarse)") && Math.min(screen.width, screen.height) <= 820) return true;
-  return false;
+  return !hasKeyboard();
 }
 
 function setDirKeys(left, right, up, down) {
-  if (left) keys.add("KeyA");
-  else keys.delete("KeyA");
-  if (right) keys.add("KeyD");
-  else keys.delete("KeyD");
-  if (up) keys.add("KeyW");
-  else keys.delete("KeyW");
-  if (down) keys.add("KeyS");
-  else keys.delete("KeyS");
+  touchPad.left = left;
+  touchPad.right = right;
+  touchPad.up = up;
+  touchPad.down = down;
 }
 
 function clearTouchKeys() {
-  ["KeyW", "KeyA", "KeyS", "KeyD", "KeyB", "KeyV", "KeyC"].forEach((code) => keys.delete(code));
+  touchPad.left = false;
+  touchPad.right = false;
+  touchPad.up = false;
+  touchPad.down = false;
+  touchPad.atk = false;
+  touchPad.jump = false;
+  touchPad.blk = false;
   document.querySelectorAll(".touch-btn.held").forEach((btn) => btn.classList.remove("held"));
   const knob = document.getElementById("stick-knob");
   if (knob) knob.style.transform = "translate(0px, 0px)";
@@ -1565,11 +1604,12 @@ function bindHold(el, onDown, onUp) {
 function bindTouchControls() {
   bindStick();
   document.querySelectorAll("[data-code]").forEach((btn) => {
+    const action = TOUCH_ACTIONS[btn.dataset.code];
     bindHold(btn, () => {
-      keys.add(btn.dataset.code);
+      if (action) touchPad[action] = true;
       btn.classList.add("held");
     }, () => {
-      keys.delete(btn.dataset.code);
+      if (action) touchPad[action] = false;
       btn.classList.remove("held");
     });
   });

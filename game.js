@@ -1247,7 +1247,7 @@ function drawHelpPanel(x, y, w, h) {
   ctx.font = "15px Microsoft JhengHei, sans-serif";
   ctx.fillText("連按攻擊：直拳 → 重拳 → 踢飛　　下 + 攻擊：重踢　　跳踢可破防", x + 36, y + 216);
   ctx.fillText("防禦舉手擋拳，下 + 防禦舉腳擋踢。身體會自動面向對手。", x + 36, y + 240);
-  ctx.fillText("球落地可撿起再丟　　先得到兩分獲勝　　空白鍵暫停　　Esc 回標題", x + 36, y + 264);
+  ctx.fillText("手機：左邊方向鍵移動，右邊攻／跳／防。先得兩分獲勝。", x + 36, y + 264);
 }
 
 function drawControlColumn(x, y, title, rows) {
@@ -1286,11 +1286,12 @@ function drawPause() {
   ctx.fillStyle = "#fffaf0";
   ctx.textAlign = "center";
   ctx.font = "700 52px Microsoft JhengHei, sans-serif";
-  ctx.fillText("暫停", 480, 236);
+  ctx.fillText("暫停", 480, 210);
   ctx.font = "20px Microsoft JhengHei, sans-serif";
   ctx.fillStyle = "#f3e2c2";
-  ctx.fillText("按空白鍵繼續", 480, 282);
-  ctx.fillText("Esc 回標題", 480, 314);
+  ctx.fillText("點按鈕或按空白鍵繼續", 480, 252);
+  drawButton(330, 286, 300, 52, "繼續", "resume", pointer);
+  drawButton(330, 354, 300, 52, "回標題", "title", pointer);
 }
 
 function drawMatchEnd() {
@@ -1334,9 +1335,11 @@ function canvasPoint(event) {
 function pressButton(id) {
   if (id === "cpu" || id === "p2") startMatch(id);
   else if (id === "rematch") startMatch(mode);
+  else if (id === "resume") paused = false;
   else if (id === "title") {
     paused = false;
     phase = "title";
+    clearTouchKeys();
   } else if (id === "diff-easy") difficulty = "easy";
   else if (id === "diff-medium") difficulty = "medium";
   else if (id === "diff-hard") difficulty = "hard";
@@ -1386,11 +1389,67 @@ canvas.addEventListener("mouseleave", () => {
   pointer = { x: -1, y: -1 };
 });
 
-canvas.addEventListener("click", (event) => {
+canvas.addEventListener("pointerdown", (event) => {
   pointer = canvasPoint(event);
   const hit = buttons.find((b) => pointer.x >= b.x && pointer.x <= b.x + b.w && pointer.y >= b.y && pointer.y <= b.y + b.h);
-  if (hit) pressButton(hit.id);
+  if (hit) {
+    event.preventDefault();
+    pressButton(hit.id);
+  }
 });
+
+function isTouchPlay() {
+  return window.matchMedia("(pointer: coarse)").matches && window.matchMedia("(hover: none)").matches;
+}
+
+function clearTouchKeys() {
+  ["KeyW", "KeyA", "KeyS", "KeyD", "KeyB", "KeyV", "KeyC"].forEach((code) => keys.delete(code));
+  document.querySelectorAll(".touch-btn.held").forEach((btn) => btn.classList.remove("held"));
+}
+
+function syncTouchUi() {
+  const ui = document.getElementById("touch-ui");
+  if (!ui) return;
+  const show = isTouchPlay() && (phase === "fight" || phase === "ko");
+  ui.hidden = !show;
+  if (!show) clearTouchKeys();
+}
+
+function bindTouchControls() {
+  const ui = document.getElementById("touch-ui");
+  if (!ui) return;
+  ui.querySelectorAll("[data-code]").forEach((btn) => {
+    const down = (event) => {
+      event.preventDefault();
+      btn.setPointerCapture(event.pointerId);
+      keys.add(btn.dataset.code);
+      btn.classList.add("held");
+    };
+    const up = (event) => {
+      event.preventDefault();
+      keys.delete(btn.dataset.code);
+      btn.classList.remove("held");
+    };
+    btn.addEventListener("pointerdown", down);
+    btn.addEventListener("pointerup", up);
+    btn.addEventListener("pointercancel", up);
+    btn.addEventListener("lostpointercapture", up);
+  });
+  const pauseBtn = document.getElementById("touch-pause");
+  if (pauseBtn) {
+    pauseBtn.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      if (phase === "fight" || phase === "ko") paused = !paused;
+    });
+    pauseBtn.addEventListener("click", (event) => event.preventDefault());
+  }
+}
+
+window.addEventListener("touchmove", (event) => {
+  if (isTouchPlay()) event.preventDefault();
+}, { passive: false });
+
+bindTouchControls();
 
 function loop(ts) {
   if (!lastTs) lastTs = ts;
@@ -1401,6 +1460,7 @@ function loop(ts) {
     acc -= 1000 / 60;
   }
   draw();
+  syncTouchUi();
   requestAnimationFrame(loop);
 }
 

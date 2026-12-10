@@ -2,12 +2,31 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="操場亂鬥">
   <title>操場亂鬥</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <canvas id="game" width="960" height="540"></canvas>
+  <div id="app">
+    <canvas id="game" width="960" height="540"></canvas>
+    <div id="touch-ui" hidden>
+      <button type="button" id="touch-pause" class="touch-sys">暫停</button>
+      <div class="touch-pad" aria-label="移動">
+        <button type="button" class="touch-btn" data-code="KeyW" style="grid-area:up">上</button>
+        <button type="button" class="touch-btn" data-code="KeyA" style="grid-area:left">左</button>
+        <button type="button" class="touch-btn" data-code="KeyS" style="grid-area:down">下</button>
+        <button type="button" class="touch-btn" data-code="KeyD" style="grid-area:right">右</button>
+      </div>
+      <div class="touch-actions">
+        <button type="button" class="touch-btn act-blk" data-code="KeyC">防</button>
+        <button type="button" class="touch-btn act-jump" data-code="KeyV">跳</button>
+        <button type="button" class="touch-btn act-atk" data-code="KeyB">攻</button>
+      </div>
+    </div>
+  </div>
   <script src="game.js"></script>
 </body>
 </html>

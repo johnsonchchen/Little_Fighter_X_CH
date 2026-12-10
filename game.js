@@ -1200,8 +1200,12 @@ function drawTitle() {
   drawButton(410, 118, 140, 42, "中", "diff-medium", pointer, difficulty === "medium");
   drawButton(570, 118, 140, 42, "難", "diff-hard", pointer, difficulty === "hard");
 
-  drawButton(150, 172, 310, 48, "單人對電腦", "cpu", pointer);
-  drawButton(500, 172, 310, 48, "雙人同鍵盤", "p2", pointer);
+  if (isTouchPlay()) {
+    drawButton(330, 172, 300, 48, "單人對電腦", "cpu", pointer);
+  } else {
+    drawButton(150, 172, 310, 48, "單人對電腦", "cpu", pointer);
+    drawButton(500, 172, 310, 48, "雙人同鍵盤", "p2", pointer);
+  }
 
   drawHelpPanel(70, 236, 820, 278);
 }
@@ -1223,18 +1227,33 @@ function drawHelpPanel(x, y, w, h) {
   ctx.lineTo(x + w - 24, y + 46);
   ctx.stroke();
 
-  drawControlColumn(x + 36, y + 66, "阿勛（麥塊橘衣）", [
-    ["移動", "W A S D"],
-    ["攻擊", "B"],
-    ["跳躍", "V"],
-    ["防禦", "C"],
-  ]);
-  drawControlColumn(x + w / 2 + 16, y + 66, "小柏澄（麥塊青衣）", [
-    ["移動", "方向鍵"],
-    ["攻擊", "U"],
-    ["跳躍", "I"],
-    ["防禦", "O"],
-  ]);
+  if (isTouchPlay()) {
+    drawControlColumn(x + 36, y + 66, "手機單人操作", [
+      ["移動", "左圓盤滑動"],
+      ["攻擊", "攻"],
+      ["跳躍", "跳"],
+      ["防禦", "防"],
+    ]);
+    drawControlColumn(x + w / 2 + 16, y + 66, "提示", [
+      ["擋拳", "防"],
+      ["擋踢", "下 + 防"],
+      ["重踢", "下 + 攻"],
+      ["暫停", "右上暫停"],
+    ]);
+  } else {
+    drawControlColumn(x + 36, y + 66, "阿勛（麥塊橘衣）", [
+      ["移動", "W A S D"],
+      ["攻擊", "B"],
+      ["跳躍", "V"],
+      ["防禦", "C"],
+    ]);
+    drawControlColumn(x + w / 2 + 16, y + 66, "小柏澄（麥塊青衣）", [
+      ["移動", "方向鍵"],
+      ["攻擊", "U"],
+      ["跳躍", "I"],
+      ["防禦", "O"],
+    ]);
+  }
 
   ctx.strokeStyle = "rgba(36, 48, 68, 0.16)";
   ctx.beginPath();
@@ -1356,7 +1375,7 @@ window.addEventListener("keydown", (event) => {
   }
   if (phase === "title") {
     if (event.code === "Digit1" || event.code === "Numpad1") startMatch("cpu");
-    if (event.code === "Digit2" || event.code === "Numpad2") startMatch("p2");
+    if (!isTouchPlay() && (event.code === "Digit2" || event.code === "Numpad2")) startMatch("p2");
     if (event.code === "ArrowLeft") cycleDifficulty(-1);
     if (event.code === "ArrowRight") cycleDifficulty(1);
   } else if (phase === "match") {

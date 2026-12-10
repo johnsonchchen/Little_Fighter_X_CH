@@ -1352,6 +1352,7 @@ function canvasPoint(event) {
 }
 
 function pressButton(id) {
+  if (id === "p2" && isTouchPlay()) return;
   if (id === "cpu" || id === "p2") startMatch(id);
   else if (id === "rematch") startMatch(mode);
   else if (id === "resume") paused = false;
@@ -1423,12 +1424,37 @@ window.addEventListener("touchstart", () => {
   usedTouch = true;
 }, { passive: true });
 
+window.addEventListener("pointerdown", (event) => {
+  if (event.pointerType === "touch") usedTouch = true;
+}, { passive: true });
+
+function mediaMatches(query) {
+  try {
+    return window.matchMedia(query).matches;
+  } catch (err) {
+    return false;
+  }
+}
+
+function isPhone() {
+  const ua = navigator.userAgent || "";
+  if (/Android|iPhone|iPod|webOS|BlackBerry|IEMobile|Opera Mini|Mobile|SamsungBrowser/i.test(ua)) {
+    return true;
+  }
+  try {
+    if (navigator.userAgentData && navigator.userAgentData.mobile) return true;
+  } catch (err) { /* ignore */ }
+  const shortScreen = Math.min(screen.width || 9999, screen.height || 9999);
+  if (shortScreen <= 640) return true;
+  if (mediaMatches("(max-device-width: 640px), (max-device-height: 640px)")) return true;
+  return false;
+}
+
 function isTouchPlay() {
   if (usedTouch) return true;
-  if ("ontouchstart" in window) return true;
-  if ((navigator.maxTouchPoints || 0) > 0) return true;
-  if (window.matchMedia("(pointer: coarse)").matches) return true;
-  return Math.min(window.innerWidth, window.innerHeight) <= 820;
+  if (isPhone()) return true;
+  if (mediaMatches("(pointer: coarse)") && Math.min(screen.width, screen.height) <= 820) return true;
+  return false;
 }
 
 function setDirKeys(left, right, up, down) {

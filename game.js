@@ -1247,7 +1247,7 @@ function drawHelpPanel(x, y, w, h) {
   ctx.font = "15px Microsoft JhengHei, sans-serif";
   ctx.fillText("連按攻擊：直拳 → 重拳 → 踢飛　　下 + 攻擊：重踢　　跳踢可破防", x + 36, y + 216);
   ctx.fillText("防禦舉手擋拳，下 + 防禦舉腳擋踢。身體會自動面向對手。", x + 36, y + 240);
-  ctx.fillText("手機：左邊方向鍵移動，右邊攻／跳／防。先得兩分獲勝。", x + 36, y + 264);
+  ctx.fillText("手機：左邊滑動移動，右邊攻／跳／防。橫向較好操作。", x + 36, y + 264);
 }
 
 function drawControlColumn(x, y, title, rows) {
@@ -1398,13 +1398,35 @@ canvas.addEventListener("pointerdown", (event) => {
   }
 });
 
+let usedTouch = false;
+
+window.addEventListener("touchstart", () => {
+  usedTouch = true;
+}, { passive: true });
+
 function isTouchPlay() {
-  return window.matchMedia("(pointer: coarse)").matches && window.matchMedia("(hover: none)").matches;
+  if (usedTouch) return true;
+  if ("ontouchstart" in window) return true;
+  if ((navigator.maxTouchPoints || 0) > 0) return true;
+  return window.matchMedia("(pointer: coarse)").matches;
+}
+
+function setDirKeys(left, right, up, down) {
+  if (left) keys.add("KeyA");
+  else keys.delete("KeyA");
+  if (right) keys.add("KeyD");
+  else keys.delete("KeyD");
+  if (up) keys.add("KeyW");
+  else keys.delete("KeyW");
+  if (down) keys.add("KeyS");
+  else keys.delete("KeyS");
 }
 
 function clearTouchKeys() {
   ["KeyW", "KeyA", "KeyS", "KeyD", "KeyB", "KeyV", "KeyC"].forEach((code) => keys.delete(code));
   document.querySelectorAll(".touch-btn.held").forEach((btn) => btn.classList.remove("held"));
+  const knob = document.getElementById("stick-knob");
+  if (knob) knob.style.transform = "translate(0px, 0px)";
 }
 
 function syncTouchUi() {
@@ -1412,12 +1434,59 @@ function syncTouchUi() {
   if (!ui) return;
   const show = isTouchPlay() && (phase === "fight" || phase === "ko");
   ui.hidden = !show;
+  document.body.classList.toggle("touch-play", show);
   if (!show) clearTouchKeys();
+}
+
+function bindStick() {
+  const stick = document.getElementById("stick");
+  const knob = document.getElementById("stick-knob");
+  if (!stick || !knob) return;
+  let pid = null;
+
+  const apply = (clientX, clientY) => {
+    const rect = stick.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const max = rect.width * 0.33;
+    const len = Math.hypot(dx, dy) || 1;
+    if (len > max) {
+      dx = (dx / len) * max;
+      dy = (dy / len) * max;
+    }
+    knob.style.transform = "translate(" + dx + "px, " + dy + "px)";
+    const dead = max * 0.22;
+    setDirKeys(dx < -dead, dx > dead, dy < -dead, dy > dead);
+  };
+
+  const end = () => {
+    pid = null;
+    knob.style.transform = "translate(0px, 0px)";
+    setDirKeys(false, false, false, false);
+  };
+
+  stick.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    pid = event.pointerId;
+    stick.setPointerCapture(event.pointerId);
+    apply(event.clientX, event.clientY);
+  });
+  stick.addEventListener("pointermove", (event) => {
+    if (pid !== event.pointerId) return;
+    event.preventDefault();
+    apply(event.clientX, event.clientY);
+  });
+  stick.addEventListener("pointerup", end);
+  stick.addEventListener("pointercancel", end);
+  stick.addEventListener("lostpointercapture", end);
 }
 
 function bindTouchControls() {
   const ui = document.getElementById("touch-ui");
   if (!ui) return;
+  bindStick();
   ui.querySelectorAll("[data-code]").forEach((btn) => {
     const down = (event) => {
       event.preventDefault();
@@ -1425,15 +1494,13 @@ function bindTouchControls() {
       keys.add(btn.dataset.code);
       btn.classList.add("held");
     };
-    const up = (event) => {
-      event.preventDefault();
+    const up = () => {
       keys.delete(btn.dataset.code);
       btn.classList.remove("held");
     };
     btn.addEventListener("pointerdown", down);
     btn.addEventListener("pointerup", up);
     btn.addEventListener("pointercancel", up);
-    btn.addEventListener("lostpointercapture", up);
   });
   const pauseBtn = document.getElementById("touch-pause");
   if (pauseBtn) {
@@ -1446,7 +1513,7 @@ function bindTouchControls() {
 }
 
 window.addEventListener("touchmove", (event) => {
-  if (isTouchPlay()) event.preventDefault();
+  if (document.body.classList.contains("touch-play")) event.preventDefault();
 }, { passive: false });
 
 bindTouchControls();

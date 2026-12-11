@@ -50,13 +50,13 @@ const CAST = {
 };
 
 const P1_KEYS = {
-  left: "KeyA",
-  right: "KeyD",
-  up: "KeyW",
-  down: "KeyS",
-  atk: "KeyB",
-  jump: "KeyV",
-  blk: "KeyC",
+  left: "KeyQ",
+  right: "KeyE",
+  up: "Digit2",
+  down: "KeyW",
+  atk: "KeyC",
+  jump: "KeyX",
+  blk: "KeyZ",
 };
 
 const P2_KEYS = {
@@ -64,9 +64,9 @@ const P2_KEYS = {
   right: "ArrowRight",
   up: "ArrowUp",
   down: "ArrowDown",
-  atk: "KeyU",
-  jump: "KeyI",
-  blk: "KeyO",
+  atk: "KeyI",
+  jump: "KeyO",
+  blk: "KeyP",
 };
 
 const DIFFICULTIES = {
@@ -1253,16 +1253,16 @@ function drawHelpPanel(x, y, w, h) {
     ]);
   } else {
     drawControlColumn(x + 36, y + 66, "阿勛（麥塊橘衣）", [
-      ["移動", "W A S D"],
-      ["攻擊", "B"],
-      ["跳躍", "V"],
-      ["防禦", "C"],
+      ["移動", "2 Q W E"],
+      ["攻擊", "C"],
+      ["跳躍", "X"],
+      ["防禦", "Z"],
     ]);
     drawControlColumn(x + w / 2 + 16, y + 66, "小柏澄（麥塊青衣）", [
       ["移動", "方向鍵"],
-      ["攻擊", "U"],
-      ["跳躍", "I"],
-      ["防禦", "O"],
+      ["攻擊", "I"],
+      ["跳躍", "O"],
+      ["防禦", "P"],
     ]);
   }
 
@@ -1388,7 +1388,7 @@ window.addEventListener("keydown", (event) => {
   }
   if (phase === "title") {
     if (event.code === "Digit1" || event.code === "Numpad1") startMatch("cpu");
-    if (!isTouchPlay() && (event.code === "Digit2" || event.code === "Numpad2")) startMatch("p2");
+    if (!isTouchPlay() && (event.code === "Digit3" || event.code === "Numpad3")) startMatch("p2");
     if (event.code === "ArrowLeft") cycleDifficulty(-1);
     if (event.code === "ArrowRight") cycleDifficulty(1);
   } else if (phase === "match") {
@@ -1441,13 +1441,13 @@ const touchPad = {
 };
 
 const TOUCH_ACTIONS = {
-  KeyA: "left",
-  KeyD: "right",
-  KeyW: "up",
-  KeyS: "down",
-  KeyB: "atk",
-  KeyV: "jump",
-  KeyC: "blk",
+  KeyQ: "left",
+  KeyE: "right",
+  Digit2: "up",
+  KeyW: "down",
+  KeyC: "atk",
+  KeyX: "jump",
+  KeyZ: "blk",
 };
 
 let keyboardSeen = false;
